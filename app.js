@@ -31,41 +31,68 @@ function compressImage(base64Str, callback) {
     };
 }
 
+async function extractPdfText(arrayBuffer) {
+    if (!window.pdfjsLib) {
+        await new Promise((resolve) => {
+            const s = document.createElement('script');
+            s.src = 'https://cloudflare.com';
+            s.onload = () => {
+                pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cloudflare.com';
+                resolve();
+            };
+            document.head.appendChild(s);
+        });
+    }
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const page = await pdf.getPage(1);
+    const content = await page.getTextContent();
+    return content.items.map(item => item.str).join(' ');
+}
+
+async function sendToAI(payload) {
+    const letterBox = document.getElementById('officialLetterBody');
+    letterBox.innerHTML = `<p style="color:#2563eb; font-weight:bold;">⏳ جاري تحليل الكتاب بالذكاء الاصطناعي وصياغة الرد الرسمي...</p>`;
+    try {
+        const res = await fetch("/ai", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                ...payload,
+                entityType: document.getElementById('entityType').value,
+                replyType: document.getElementById('replyType').value
+            })
+        });
+        const data = await res.json();
+        if (data.success && data.replyText) letterBox.innerHTML = data.replyText.replace(/\n/g, "<br>");
+        else updateOfficialLetter();
+    } catch (err) { updateOfficialLetter(); }
+}
+
 function handleImageFile(event) {
     const file = event.target.files[0];
     if (!file) return;
+    const previewBox = document.getElementById('incomingPaperBox');
+    updateQRCode(Math.floor(1000 + Math.random() * 9000));
+
+    if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+        previewBox.innerHTML = `<div style="text-align:center; padding:25px; background:#eff6ff; border:2px dashed #3b82f6; border-radius:12px;"><div style="font-size:3rem;">📄</div><strong>${file.name}</strong><p style="font-size:0.8rem; color:#64748b;">تم استلام ملف PDF وجاري قراءة محتواه...</p></div>`;
+        const bufReader = new FileReader();
+        bufReader.onload = async function(ev) {
+            try {
+                const text = await extractPdfText(ev.target.result);
+                await sendToAI({ pdfText: text || file.name });
+            } catch (e) { await sendToAI({ pdfText: file.name }); }
+        };
+        bufReader.readAsArrayBuffer(file);
+        return;
+    }
+
     const reader = new FileReader();
     reader.onload = function(e) {
         const rawData = e.target.result;
-        const previewBox = document.getElementById('incomingPaperBox');
-        updateQRCode(Math.floor(1000 + Math.random() * 9000));
-
-        if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
-            previewBox.innerHTML = `<div style="text-align:center; padding:25px; background:#eff6ff; border:2px dashed #3b82f6; border-radius:12px;"><div style="font-size:3rem;">📄</div><strong>${file.name}</strong><p style="font-size:0.8rem; color:#64748b;">تمت الأرشفة التلقائية لملف PDF</p></div>`;
-            updateOfficialLetter();
-            alert('تم استلام ملف PDF وتجهيز مسودة الرد الرسمية!');
-            return;
-        }
-
         previewBox.innerHTML = `<img src="${rawData}" style="width:100%; border-radius:8px; max-height:320px; object-fit:contain;">`;
-        const letterBox = document.getElementById('officialLetterBody');
-        letterBox.innerHTML = `<p style="color:#2563eb; font-weight:bold;">⏳ جاري قراءة الكتاب بالذكاء الاصطناعي وصياغة الرد الرسمي...</p>`;
-
         compressImage(rawData, async (lightBase64) => {
-            try {
-                const res = await fetch("/ai", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        imageBase64: lightBase64,
-                        entityType: document.getElementById('entityType').value,
-                        replyType: document.getElementById('replyType').value
-                    })
-                });
-                const data = await res.json();
-                if (data.success && data.replyText) letterBox.innerHTML = data.replyText.replace(/\n/g, "<br>");
-                else updateOfficialLetter();
-            } catch (err) { updateOfficialLetter(); }
+            await sendToAI({ imageBase64: lightBase64 });
         });
     };
     reader.readAsDataURL(file);
@@ -73,7 +100,7 @@ function handleImageFile(event) {
 
 function updateQRCode(bookNum) {
     const verifyUrl = encodeURIComponent("https://pages.dev" + bookNum);
-    document.getElementById('qrContainer').innerHTML = `<img src="https://qrserver.com{verifyUrl}" alt="QR" style="width:52px; height:52px;">`;
+    document.getElementById('qrContainer').innerHTML = `<img src="https://qrserver.com{verifyUrl}" alt="QR" style="width:54px; height:54px; border-radius:4px;">`;
 }
 
 async function loadCloudData() {
@@ -100,6 +127,131 @@ function searchArchive() {
 
     tbody.innerHTML = filtered.map(item => `<tr><td><strong>${item.num}</strong></td><td>${item.entity}</td><td>${item.channel}<br><small style="color:#64748b;">${item.address}</small></td><td><div style="display:flex; flex-wrap:wrap; gap:4px;"><button class="btn" style="background:#3b82f6; color:white; padding:5px 8px; font-size:0.75rem;" onclick="previewRecord('${item.id}')">👁️ معاينة</button><button class="btn" style="background:#f59e0b; color:white; padding:5px 8px; font-size:0.75rem;" onclick="editRecord('${item.id}')">✏️ تعديل</button><button class="btn" style="background:#10b981; color:white; padding:5px 8px; font-size:0.75rem;" onclick="downloadRecord('${item.id}')">⬇️ تنزيل</button><button class="btn" style="background:#0f172a; color:white; padding:5px 8px; font-size:0.75rem;" onclick="printRecord('${item.id}')">🖨️ طباعة</button><button class="btn" style="background:#ef4444; color:white; padding:5px 8px; font-size:0.75rem;" onclick="deleteRecord('${item.id}')">🗑️ مسح</button></div></td></tr>`).join('');
 }
+function previewRecord(id) {
+    const item = archiveData.find(x => x.id === id);
+    if (!item) return;
+    document.getElementById('previewModalBody').innerHTML = `<p><strong>العدد:</strong> ${item.num} | <strong>الجهة:</strong> ${item.entity}</p><p><strong>قناة الإرسال:</strong> ${item.channel} (${item.address})</p><hr><div>${item.letterHtml}</div>`;
+    openModal('previewModal');
+}
+
+function editRecord(id) {
+    const item = archiveData.find(x => x.id === id);
+    if (!item) return;
+    editingId = id;
+    document.getElementById('channelSelect').value = item.channel;
+    document.getElementById('recipientAddress').value = item.address;
+    document.getElementById('officialLetterBody').innerHTML = item.letterHtml;
+    const btn = document.getElementById('submitActionBtn');
+    btn.innerText = '💾 حفظ التعديلات على الكتاب المؤرشف'; btn.style.background = '#f59e0b';
+    window.scrollTo({ top: 300, behavior: 'smooth' });
+}
+
+function downloadRecord(id) {
+    const item = archiveData.find(x => x.id === id);
+    if (!item) return;
+    const blob = new Blob([`<html dir="rtl"><head><meta charset="UTF-8"><title>كتاب ${item.num}</title></head><body style="font-family:Arial; padding:30px; line-height:1.8;"><h2>${document.getElementById('letterOrgName').innerText}</h2><p><strong>العدد:</strong> ${item.num} | <strong>الجهة:</strong> ${item.entity}</p><hr>${item.letterHtml}</body></html>`], { type: 'text/html;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob); link.download = `كتاب_${item.num.replace(/\s|\//g, '_')}.html`; link.click();
+}
+
+function printRecord(id) {
+    const item = archiveData.find(x => x.id === id);
+    if (!item) return;
+    const printWin = window.open('', '_blank');
+    printWin.document.write(`<html dir="rtl"><head><title>طباعة</title><style>body{font-family:'Cairo',Arial; padding:40px; line-height:2;} .head{border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px; display:flex; justify-content:space-between;}</style></head><body><div class="head"><div><strong>${document.getElementById('letterOrgName').innerText}</strong><br>قسم الصادر والأرشفة</div><div><strong>العدد:</strong> ${item.num}<br><strong>التاريخ:</strong> 2026/12/12</div></div><div>${item.letterHtml}</div><script>window.onload=function(){window.print();window.close();}<\/script></body></html>`);
+    printWin.document.close();
+}
+
+async function deleteRecord(id) {
+    if (confirm('حذف الكتاب نهائياً؟')) {
+        await db.collection("archives").doc(id).delete();
+        archiveData = archiveData.filter(x => x.id !== id); searchArchive();
+    }
+}
+
+function startQRScanner() {
+    document.getElementById('qrScannerBox').style.display = 'block';
+    html5QrCode = new Html5Qrcode("reader");
+    html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: 200 }, (txt) => {
+        document.getElementById('archiveSearchInput').value = txt.includes('doc=') ? txt.split('doc=')[1] : txt;
+        searchArchive(); stopQRScanner();
+    }).catch(() => { alert('تعذر فتح الكاميرا.'); stopQRScanner(); });
+}
+
+function stopQRScanner() {
+    if (html5QrCode) html5QrCode.stop().then(() => document.getElementById('qrScannerBox').style.display = 'none').catch(() => document.getElementById('qrScannerBox').style.display = 'none');
+    else document.getElementById('qrScannerBox').style.display = 'none';
+}
+
+function getExpiryTimestamp(d) {
+    const now = Date.now();
+    if (d === 'ساعة واحدة') return now + 3600000;
+    if (d === 'يوم واحد') return now + 86400000;
+    if (d === 'أسبوع واحد') return now + 604800000;
+    if (d === 'شهر واحد') return now + 2592000000;
+    if (d === 'سنة كاملة') return now + 31536000000;
+    return 9999999999999;
+}
+
+async function generateCode() {
+    const duration = document.getElementById('codeDuration').value;
+    const client = document.getElementById('newClientName').value || 'مشترك جديد';
+    const randomCode = 'ARC-' + Math.random().toString(36).substring(2, 7).toUpperCase();
+    await db.collection("codes").add({ code: randomCode, duration, client, expiresAt: getExpiryTimestamp(duration), status: 'نشط ✅' });
+    await loadCloudData();
+    const box = document.getElementById('generatedCodeBox');
+    box.style.display = 'block'; box.innerText = randomCode + ' (' + duration + ')';
+}
+
+function renderAdminTable() {
+    document.querySelector('#adminCodesTable tbody').innerHTML = generatedCodes.map(c => {
+        const exp = Date.now() > c.expiresAt;
+        return `<tr><td><strong>${c.code}</strong></td><td>${c.duration}</td><td>${c.client}</td><td style="color:${exp ? 'red' : 'green'};">${exp ? 'منتهي ❌' : 'نشط ✅'}</td></tr>`;
+    }).join('');
+}
+
+async function activateAccount() {
+    const name = document.getElementById('loginNameInput').value.trim();
+    const code = document.getElementById('loginCodeInput').value.trim().toUpperCase();
+    if (!code) return alert('يرجى إدخال الكود!');
+    if (code === 'ADMIN2026') {
+        isAdmin = true; currentUser = 'الإدارة العامة'; currentCodeId = 'ADMIN';
+        document.getElementById('adminPanel').style.display = 'block';
+        document.getElementById('workspaceTitle').innerText = 'لوحة الإدارة الشاملة';
+        document.getElementById('planBadge').innerText = 'حساب أدمن 👑';
+        await loadCloudData(); closeModal('loginModal'); return;
+    }
+    await loadCloudData();
+    const found = generatedCodes.find(c => c.code === code);
+    if (found) {
+        if (Date.now() > found.expiresAt) return alert('انتهت صلاحية الكود!');
+        const displayName = name || found.client;
+        currentUser = displayName; currentCodeId = found.code; isAdmin = false;
+        document.getElementById('workspaceTitle').innerText = displayName;
+        document.getElementById('letterOrgName').innerText = displayName;
+        document.getElementById('planBadge').innerText = 'اشتراك مفعل ✔️';
+        await loadCloudData(); closeModal('loginModal');
+        alert('تم التفعيل باسم: ' + displayName);
+    } else alert('الكود غير صحيح!');
+}
+
+function updateRecipientPlaceholder() {
+    const ch = document.getElementById('channelSelect').value;
+    const inp = document.getElementById('recipientAddress');
+    if (ch === 'إيميل رسمي') inp.value = 'studies@mohesr.gov.iq';
+    else if (ch === 'تليجرام') inp.value = '@mohesr_official';
+    else if (ch === 'هاتف / واتساب') inp.value = '07701234567';
+    else inp.value = 'https://api.gov.iq';
+}
+
+function updateOfficialLetter() {
+    const entity = document.getElementById('entityType').value;
+    const type = document.getElementById('replyType').value;
+    let toLine = entity === 'gov' ? 'إلى / وزارة التعليم العالي والبحث العلمي / المحترمون' : entity === 'company' ? 'إلى / السادة إدارة الشركة المحترمون' : 'إلى / المواطن أحمد علي حسن المحترم';
+    let msg = type === 'approve' ? 'نؤيد لكم صحة صدور الوثيقة المرقمة (889) كونها صادرة من مؤسستنا أصولياً.' : type === 'reject' ? 'نعتذر عن إجابة طلبكم في الوقت الحاضر.' : 'نود إعلامكم بإحالة كتابكم للتدقيق.';
+    document.getElementById('officialLetterBody').innerHTML = `<strong>${toLine}</strong><br><strong>الموضوع / كتاب جوابي</strong><br><br>تحية طيبة...<br>إشارة إلى كتابكم المرقم (4512) في 2026/12/12، ${msg}<br><br>مع التقدير والاحترام...`;
+}
+
 async function approveAndSend() {
     const ch = document.getElementById('channelSelect').value;
     const addr = document.getElementById('recipientAddress').value;
