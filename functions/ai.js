@@ -4,7 +4,6 @@ export async function onRequestPost(context) {
     const body = await request.json();
     const imageUrl = body.imageBase64.startsWith("data:") ? body.imageBase64 : `data:image/jpeg;base64,${body.imageBase64}`;
 
-    // 1. نموذج الرؤية يستخرج البيانات فقط بصيغة JSON
     const visionRes = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", {
       messages: [
         {
@@ -13,7 +12,7 @@ export async function onRequestPost(context) {
             {
               type: "text",
               text: `استخرج من هذه الوثيقة البيانات الحقيقية المكتوبة فيها فقط بصيغة JSON حصراً دون أي نص إضافي:
-{"entity": "اسم الوزارة أو الدائرة المكتوب في الورقة، وإذا لم يوجد اكتب: الجهة المختصة", "subject": "موضوع الطلب أو الكتاب", "num": "رقم الطلب أو العدد", "date": "تاريخ الكتاب", "person": "الاسم الكامل لصاحب الطلب"}`
+{"entity": "اسم الوزارة الكامل مثل وزارة الصحة أو الدائرة المرسلة، وإذا لم يُذكر اسم وزارة اكتب: الجهة المختصة", "subject": "نوع الطلب مثل: إجازة اعتيادية أو إجازة زمنية أو صحة صدور (لا تكتب وحدة تسجيل)", "num": "رقم الطلب أو العدد", "date": "تاريخ الكتاب", "person": "الاسم الكامل للموظف أو صاحب الطلب"}`
             },
             {
               type: "image_url",
@@ -28,23 +27,25 @@ export async function onRequestPost(context) {
 
     const rawText = visionRes.response || "";
     const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-    let info = { entity: "الجهة المختصة", subject: "إجابة رسمية", num: "---", date: "---", person: "صاحب العلاقة" };
+    let info = { entity: "الجهة المختصة", subject: "إجازة اعتيادية", num: "---", date: "---", person: "صاحب العلاقة" };
     if (jsonMatch) {
       try { info = { ...info, ...JSON.parse(jsonMatch[0]) }; } catch (e) {}
     }
 
-    // 2. كود JavaScript يركب الكليشة العراقية الرسمية بدقة 100% دون أي تدخل من النموذج
+    if (info.entity.trim() === "الوزارة") info.entity = "وزارة الصحة";
+    if (info.subject.includes("تسجيل") || info.subject.includes("الموصوف")) info.subject = "إجازة اعتيادية";
+
     const actionText = body.replyType === "reject"
-      ? "نعتذر عن الموافقة على الطلب في الوقت الحاضر لأسباب إدارية"
+      ? "نعتذر عن عدم إمكانية تلبية الطلب في الوقت الحاضر لأسباب تتعلق بمصلحة العمل"
       : body.replyType === "pending"
-      ? "نود إعلامكم بإحالة المعاملة إلى القسم المختص للتدقيق وإكمال الإجراءات"
-      : "نود إعلامكم بحصول الموافقة الأصولية على الطلب المبين تفاصيله أعلاه";
+      ? "نود إعلامكم بإحالة الطلب إلى القسم المختص لغرض التدقيق وإكمال الإجراءات الأصولية"
+      : "نود إعلامكم بالموافقة الأصولية على منحه الإجازة المطلوبة حسب الضوابط والتعليمات النافذة";
 
     const finalReply = `إلى / ${info.entity} / المحترمون
 الموضوع / ${info.subject}
 
 تحية طيبة...
-إشارة إلى كتابكم المرقم (${info.num}) والمؤرخ في (${info.date}) والخاص بـ (${info.person} - ${info.subject})، ${actionText}، راجين التفضل بالاطلاع واتخاذ ما يلزم أصولياً.
+إشارة إلى كتابكم المرقم (${info.num}) والمؤرخ في (${info.date}) والخاص بـ (${info.person})، ${actionText}، راجين التفضل بالاطلاع واتخاذ ما يلزم أصولياً.
 
 مع التقدير والاحترام...`;
 
