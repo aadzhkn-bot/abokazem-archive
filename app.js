@@ -64,7 +64,7 @@ async function sendToAI(imageBase64) {
         });
         const data = await res.json();
         if (data.success && data.replyText) {
-            const lines = data.replyText.split('\n').map(l => l.trim()).filter(l => l !== "");
+            const lines = data.replyText.replace(/\*\*/g, '').split('\n').map(l => l.trim()).filter(l => l !== "");
             let formattedHtml = "";
             lines.forEach(line => {
                 if (line.startsWith("إلى") || line.startsWith("الموضوع")) {
