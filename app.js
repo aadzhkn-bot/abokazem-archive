@@ -246,46 +246,106 @@ function getExpiryTimestamp(d) {
     return 9999999999999;
 }
 
+function copySubCode(code, btn) {
+    navigator.clipboard.writeText(code);
+    const oldText = btn.innerText;
+    btn.innerText = 'تم النسخ ✔️';
+    setTimeout(() => { btn.innerText = oldText; }, 2000);
+}
+
+async function toggleCodeStatus(docId, currentPaused) {
+    await db.collection("codes").doc(docId).update({ isPaused: !currentPaused });
+    await loadCloudData();
+}
+
+async function deleteCode(docId) {
+    if (confirm('هل تريد حذف هذا المشترك نهائياً؟')) {
+        await db.collection("codes").doc(docId).delete();
+        await loadCloudData();
+    }
+}
+
 async function generateCode() {
     const duration = document.getElementById('codeDuration').value;
-    const client = document.getElementById('newClientName').value || 'مشترك جديد';
+    const client = document.getElementById('newClientName').value.trim() || 'مشترك جديد';
     const randomCode = 'ARC-' + Math.random().toString(36).substring(2, 7).toUpperCase();
-    await db.collection("codes").add({ code: randomCode, duration, client, expiresAt: getExpiryTimestamp(duration), status: 'نشط ✅' });
+    await db.collection("codes").add({ code: randomCode, duration, client, expiresAt: getExpiryTimestamp(duration), isPaused: false });
+    document.getElementById('newClientName').value = '';
     await loadCloudData();
     const box = document.getElementById('generatedCodeBox');
-    box.style.display = 'block'; box.innerText = randomCode + ' (' + duration + ')';
+    box.style.display = 'block';
+    box.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"><span>👤 ${client} | 🔑 <strong>${randomCode}</strong></span><button class="btn" style="background:#10b981; color:white; padding:5px 12px;" onclick="copySubCode('${randomCode}', this)">📋 نسخ الكود</button></div>`;
 }
 
 function renderAdminTable() {
     document.querySelector('#adminCodesTable tbody').innerHTML = generatedCodes.map(c => {
         const exp = Date.now() > c.expiresAt;
-        return `<tr><td><strong>${c.code}</strong></td><td>${c.duration}</td><td>${c.client}</td><td style="color:${exp ? 'red' : 'green'};">${exp ? 'منتهي ❌' : 'نشط ✅'}</td></tr>`;
+        const paused = c.isPaused === true;
+        let statusBadge = paused ? '<span style="background:#fef3c7; color:#b45309; padding:3px 8px; border-radius:6px; font-weight:700;">موقوف ⏸️</span>' : exp ? '<span style="background:#fee2e2; color:#b91c1c; padding:3px 8px; border-radius:6px; font-weight:700;">منتهي ❌</span>' : '<span style="background:#d1fae5; color:#047857; padding:3px 8px; border-radius:6px; font-weight:700;">نشط ✅</span>';
+        let toggleBtn = paused
+            ? `<button class="btn" style="background:#10b981; color:white; padding:4px 8px; font-size:0.72rem;" onclick="toggleCodeStatus('${c.docId}', true)">▶️ تشغيل</button>`
+            : `<button class="btn" style="background:#f59e0b; color:white; padding:4px 8px; font-size:0.72rem;" onclick="toggleCodeStatus('${c.docId}', false)">⏸️ إيقاف</button>`;
+        return `<tr>
+            <td><strong>${c.client}</strong></td>
+            <td><code style="background:#f1f5f9; padding:2px 6px; border-radius:4px; font-weight:700;">${c.code}</code><br><button class="btn" style="background:#3b82f6; color:white; padding:2px 7px; font-size:0.7rem; margin-top:4px;" onclick="copySubCode('${c.code}', this)">📋 نسخ</button></td>
+            <td>${c.duration}</td>
+            <td>${statusBadge}<div style="display:flex; gap:4px; margin-top:5px;">${toggleBtn}<button class="btn" style="background:#ef4444; color:white; padding:4px 7px; font-size:0.72rem;" onclick="deleteCode('${c.docId}')">🗑️</button></div></td>
+        </tr>`;
     }).join('');
+}
+async function hashCode(str) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
 async function activateAccount() {
     const name = document.getElementById('loginNameInput').value.trim();
     const code = document.getElementById('loginCodeInput').value.trim().toUpperCase();
-    if (!code) return alert('يرجى إدخال الكود!');
-    if (code === 'ADMIN2026') {
+    if (!code) return alert('يرجى إدخال رمز الدخول!');
+
+    const adminHash = "8e638397a7748701944943a7b628588f5371b0e15c455303f38b4739a8e17f9c";
+    const inputHash = await hashCode(code);
+
+    if (inputHash === adminHash) {
         isAdmin = true; currentUser = 'الإدارة العامة'; currentCodeId = 'ADMIN';
+        document.getElementById('suspendedBanner').style.display = 'none';
+        document.getElementById('mainWorkspaceArea').style.display = 'block';
         document.getElementById('adminPanel').style.display = 'block';
         document.getElementById('workspaceTitle').innerText = 'لوحة الإدارة الشاملة';
         document.getElementById('planBadge').innerText = 'حساب أدمن 👑';
+        document.getElementById('loginCodeInput').value = '';
         await loadCloudData(); closeModal('loginModal'); return;
     }
+
     await loadCloudData();
     const found = generatedCodes.find(c => c.code === code);
     if (found) {
-        if (Date.now() > found.expiresAt) return alert('انتهت صلاحية الكود!');
         const displayName = name || found.client;
         currentUser = displayName; currentCodeId = found.code; isAdmin = false;
         document.getElementById('workspaceTitle').innerText = displayName;
         document.getElementById('letterOrgName').innerText = displayName;
+        document.getElementById('loginCodeInput').value = '';
+
+        if (found.isPaused === true) {
+            document.getElementById('planBadge').innerText = 'الحساب موقوف ⛔';
+            document.getElementById('planBadge').style.background = 'rgba(239, 68, 68, 0.25)';
+            document.getElementById('planBadge').style.color = '#fca5a5';
+            document.getElementById('suspendedBanner').style.display = 'block';
+            document.getElementById('mainWorkspaceArea').style.display = 'none';
+            closeModal('loginModal');
+            return;
+        }
+
+        if (Date.now() > found.expiresAt) return alert('عذراً، انتهت مدة صلاحية هذا الاشتراك!');
+
+        document.getElementById('suspendedBanner').style.display = 'none';
+        document.getElementById('mainWorkspaceArea').style.display = 'block';
         document.getElementById('planBadge').innerText = 'اشتراك مفعل ✔️';
         await loadCloudData(); closeModal('loginModal');
-        alert('تم التفعيل باسم: ' + displayName);
-    } else alert('الكود غير صحيح!');
+        alert('أهلاً بك، تم تفعيل النظام باسم: ' + displayName);
+    } else {
+        alert('رمز الدخول غير صحيح!');
+    }
 }
 
 function updateRecipientPlaceholder() {
