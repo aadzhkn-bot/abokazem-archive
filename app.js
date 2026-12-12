@@ -51,13 +51,15 @@ async function sendToAI(imageBase64) {
     const letterBox = document.getElementById('officialLetterBody');
     letterBox.innerHTML = `<p style="color:#2563eb; font-weight:bold;">⏳ جاري قراءة الكتاب بالذكاء الاصطناعي وصياغة الرد الرسمي...</p>`;
     try {
+        const entityEl = document.getElementById('entityType');
+        const replyEl = document.getElementById('replyType');
         const res = await fetch(WORKER_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 imageBase64: imageBase64,
-                entityType: document.getElementById('entityType').value,
-                replyType: document.getElementById('replyType').value
+                entityType: entityEl ? entityEl.value : "gov",
+                replyType: replyEl ? replyEl.value : "approve"
             })
         });
         const data = await res.json();
@@ -260,11 +262,13 @@ function updateRecipientPlaceholder() {
 }
 
 function updateOfficialLetter() {
-    const entity = document.getElementById('entityType').value;
-    const type = document.getElementById('replyType').value;
-    let toLine = entity === 'gov' ? 'إلى / وزارة التعليم العالي والبحث العلمي / المحترمون' : entity === 'company' ? 'إلى / السادة إدارة الشركة المحترمون' : 'إلى / المواطن أحمد علي حسن المحترم';
-    let msg = type === 'approve' ? 'نؤيد لكم صحة صدور الوثيقة المرقمة (889) كونها صادرة من مؤسستنا أصولياً.' : type === 'reject' ? 'نعتذر عن إجابة طلبكم في الوقت الحاضر.' : 'نود إعلامكم بإحالة كتابكم للتدقيق.';
-    document.getElementById('officialLetterBody').innerHTML = `<strong>${toLine}</strong><br><strong>الموضوع / كتاب جوابي</strong><br><br>تحية طيبة...<br>إشارة إلى كتابكم المرقم (4512) في 2026/12/12، ${msg}<br><br>مع التقدير والاحترام...`;
+    const entityEl = document.getElementById('entityType');
+    const replyEl = document.getElementById('replyType');
+    const entity = entityEl ? entityEl.value : 'gov';
+    const type = replyEl ? replyEl.value : 'approve';
+    let toLine = entity === 'gov' ? 'إلى / الجهة المرسلة المحترمة' : entity === 'company' ? 'إلى / السادة إدارة الشركة المحترمون' : 'إلى / المواطن المحترم';
+    let msg = type === 'approve' ? 'نؤيد لكم صحة صدور الوثيقة والموافقة أصولياً.' : type === 'reject' ? 'نعتذر عن إجابة طلبكم في الوقت الحاضر.' : 'نود إعلامكم بإحالة كتابكم للتدقيق.';
+    document.getElementById('officialLetterBody').innerHTML = `<strong>${toLine}</strong><br><strong>الموضوع / كتاب جوابي</strong><br><br>تحية طيبة...<br>إشارة إلى كتابكم الوارد، ${msg}<br><br>مع التقدير والاحترام...`;
 }
 
 async function approveAndSend() {
@@ -282,8 +286,10 @@ async function approveAndSend() {
         if (trialCount <= 0) { alert('انتهت المحاولات التجريبية!'); return openModal('loginModal'); }
         trialCount--; document.getElementById('planBadge').innerText = `وضع التجربة (متبقي ${trialCount} كتب)`;
     }
+    const entityEl = document.getElementById('entityType');
+    const entityText = entityEl ? entityEl.options[entityEl.selectedIndex].text : 'جهة رسمية';
     const newNum = Math.floor(4512 + Math.random() * 500) + ' / 2026';
-    await db.collection("archives").add({ num: newNum, entity: document.getElementById('entityType').options[document.getElementById('entityType').selectedIndex].text, channel: ch, address: addr, letterHtml: letterContent, user: currentUser, ownerCode: currentCodeId, createdAt: Date.now() });
+    await db.collection("archives").add({ num: newNum, entity: entityText, channel: ch, address: addr, letterHtml: letterContent, user: currentUser, ownerCode: currentCodeId, createdAt: Date.now() });
     await loadCloudData();
     alert(`تم اعتماد الكتاب (${newNum}) وحفظه في السحابة!`);
 }
