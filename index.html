@@ -29,17 +29,32 @@
 </nav>
 
 <div class="container">
-    <div class="card" id="adminPanel" style="display:none; border:2px solid #3b82f6; margin-bottom:20px; background:#eff6ff;">
-        <div class="card-header"><h3>👑 لوحة تحكم الأدمن (توليد الأكواد ومراقبة المشتركين)</h3><button class="btn" style="background:#ef4444; color:white;" onclick="location.reload()">خروج</button></div>
-        <div class="grid-2">
-            <div><label>اسم المشترك أو الجهة:</label><input type="text" id="newClientName" placeholder="مثال: مكتب الأستاذ علي"></div>
-            <div><label>مدة صلاحية الكود:</label><select id="codeDuration"><option value="ساعة واحدة">⏳ ساعة واحدة</option><option value="يوم واحد">📅 يوم واحد</option><option value="أسبوع واحد">🗓️ أسبوع واحد</option><option value="شهر واحد" selected>📆 شهر واحد</option><option value="سنة كاملة">🏆 سنة كاملة</option><option value="دائمي">♾️ دائمي (مدى الحياة)</option></select></div>
-        </div>
-        <button class="btn btn-primary" style="width:100%;" onclick="generateCode()">⚡ توليد كود اشتراك جديد</button>
-        <div class="code-display" id="generatedCodeBox" style="display:none;"></div>
-        <div style="overflow-x:auto; margin-top:12px;"><table id="adminCodesTable"><thead><tr><th>الكود</th><th>المدة</th><th>المشترك</th><th>الحالة</th></tr></thead><tbody></tbody></table></div>
+    <div class="card" id="suspendedBanner" style="display:none; border:2px solid #ef4444; background:#fef2f2; text-align:center; padding:30px; margin-bottom:20px;">
+        <div style="font-size:3rem; margin-bottom:10px;">⛔</div>
+        <h2 style="color:#b91c1c; margin:0 0 10px 0;">تم إيقاف الاشتراك مؤقتاً</h2>
+        <p style="color:#7f1d1d; font-size:1rem; line-height:1.8; margin:0;">عذراً، تم إيقاف صلاحية هذا الحساب من قبل الإدارة العامة.<br>يرجى مراجعة الإدارة أو التواصل لتفعيل الاشتراك.</p>
     </div>
 
+    <div class="card" id="adminPanel" style="display:none; border:2px solid #3b82f6; margin-bottom:20px; background:linear-gradient(to bottom, #eff6ff, #ffffff);">
+        <div class="card-header">
+            <h3 style="color:#1e3a8a;">👑 لوحة إدارة الاشتراكات والمشتركين</h3>
+            <button class="btn" style="background:#ef4444; color:white;" onclick="location.reload()">خروج آمن</button>
+        </div>
+        <div class="grid-2">
+            <div><label>اسم المشترك أو الجهة:</label><input type="text" id="newClientName" placeholder="اكتب اسم المكتب أو الدائرة"></div>
+            <div><label>مدة صلاحية الكود:</label><select id="codeDuration"><option value="ساعة واحدة">⏳ ساعة واحدة</option><option value="يوم واحد">📅 يوم واحد</option><option value="أسبوع واحد">🗓️ أسبوع واحد</option><option value="شهر واحد" selected>📆 شهر واحد</option><option value="سنة كاملة">🏆 سنة كاملة</option><option value="دائمي">♾️ دائمي (مدى الحياة)</option></select></div>
+        </div>
+        <button class="btn btn-primary" style="width:100%; padding:11px; font-size:0.95rem;" onclick="generateCode()">⚡ توليد كود اشتراك جديد</button>
+        <div class="code-display" id="generatedCodeBox" style="display:none;"></div>
+        <div style="overflow-x:auto; margin-top:16px; border-radius:10px; border:1px solid #cbd5e1;">
+            <table id="adminCodesTable">
+                <thead><tr><th>المشترك</th><th>الكود</th><th>المدة</th><th>الحالة والتحكم</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="mainWorkspaceArea">
     <div class="hero-upload">
         <p style="margin:0 0 12px 0; font-weight:700;">صور الكتاب بالكاميرا أو اختره من الاستوديو ليتم أرشفته وصياغة الرد الرسمي تلقائياً</p>
         <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleImageFile(event)">
@@ -115,6 +130,7 @@
             </table>
         </div>
     </div>
+    </div>
 </div>
 
 <div class="modal" id="previewModal">
@@ -126,10 +142,10 @@
 
 <div class="modal" id="loginModal">
     <div class="modal-content">
-        <div class="card-header"><h3>🔑 تفعيل الاشتراك أو دخول الإدارة</h3><button class="btn" style="background:#f1f5f9;" onclick="closeModal('loginModal')">✕</button></div>
-        <div style="margin-bottom:12px;"><label>الاسم أو اسم المؤسسة:</label><input type="text" id="loginNameInput" placeholder="اكتب اسمك أو اسم دائرتك"></div>
-        <div style="margin-bottom:16px;"><label>كود التفعيل:</label><input type="text" id="loginCodeInput" placeholder="أدخل الكود هنا (للأدمن: ADMIN2026)"></div>
-        <button class="btn btn-primary" style="width:100%; padding:12px;" onclick="activateAccount()">دخول وتخصيص الواجهة</button>
+        <div class="card-header"><h3>🔑 بوابة الدخول وتفعيل الاشتراك</h3><button class="btn" style="background:#f1f5f9;" onclick="closeModal('loginModal')">✕</button></div>
+        <div style="margin-bottom:12px;"><label>الاسم أو اسم المؤسسة (اختياري):</label><input type="text" id="loginNameInput" placeholder="اكتب اسمك أو اسم دائرتك"></div>
+        <div style="margin-bottom:16px;"><label>رمز الدخول السري:</label><input type="password" id="loginCodeInput" placeholder="أدخل كود الاشتراك الخاص بك"></div>
+        <button class="btn btn-primary" style="width:100%; padding:12px;" onclick="activateAccount()">دخول وتفعيل الحساب</button>
     </div>
 </div>
 
