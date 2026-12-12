@@ -415,7 +415,20 @@ async function approveAndSend() {
         searchArchive(); return alert('تم حفظ التعديلات!');
     }
     if (currentUser === 'زائر (تجريبي)') {
-        if (trialCount  {});
+        if (trialCount === 0) { alert('انتهت المحاولات التجريبية!'); return openModal('loginModal'); }
+        trialCount--; document.getElementById('planBadge').innerText = `وضع التجربة (متبقي ${trialCount} كتب)`;
+    }
+    const entityEl = document.getElementById('entityType');
+    const entityText = entityEl ? entityEl.options[entityEl.selectedIndex].text : 'جهة رسمية';
+    const newNum = Math.floor(4512 + Math.random() * 500) + ' / 2026';
+    await db.collection("archives").add({ num: newNum, entity: entityText, channel: ch, address: addr, letterHtml: letterContent, user: currentUser, ownerCode: currentCodeId, createdAt: Date.now() });
+    await loadCloudData();
+    alert(`تم اعتماد الكتاب (${newNum}) وحفظه في السحابة!`);
+}
+
+window.onload = async function() {
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(function() {});
     }
     const d = new Date();
     const todayStr = d.getFullYear() + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0');
