@@ -2,10 +2,54 @@ let currentUser = 'زائر (تجريبي)', currentCodeId = 'GUEST', isAdmin = 
 
 const WORKER_URL = "/ai";
 
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
-function installApp() {
-    if (deferredPrompt) deferredPrompt.prompt();
-    else alert('لتثبيت التطبيق:\n• أندرويد/حاسبة: من قائمة المتصفح (⋮) اختر "تثبيت التطبيق".\n• آيفون: اضغط مشاركة (⬆️) ثم "إضافة إلى الصفحة الرئيسية".');
+(function setupDynamicManifest() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.roundRect(0, 0, 512, 512, 115); ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '900 145px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('ARC', 256, 275);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 36px Arial, sans-serif';
+    ctx.fillText('ARCHIVE AI', 256, 355);
+    const pngIcon = c.toDataURL('image/png');
+
+    const manifest = {
+        name: "نظام الأرشفة الذكي والرد التلقائي",
+        short_name: "الأرشفة الذكية",
+        start_url: window.location.origin + "/index.html",
+        scope: window.location.origin + "/",
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#0f172a",
+        icons: [
+            { src: pngIcon, sizes: "512x512", type: "image/png", purpose: "any" },
+            { src: pngIcon, sizes: "192x192", type: "image/png", purpose: "any" }
+        ]
+    };
+    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+    const link = document.querySelector('link[rel="manifest"]') || document.createElement('link');
+    link.rel = 'manifest';
+    link.href = URL.createObjectURL(blob);
+    if (!link.parentNode) document.head.appendChild(link);
+})();
+
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+});
+
+async function installApp() {
+    if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        if (outcome === 'accepted') deferredPrompt = null;
+    } else {
+        alert('لتثبيت التطبيق:\n• أندرويد/حاسبة: من قائمة المتصفح (⋮) اختر "تثبيت التطبيق" أو "الإضافة إلى الشاشة الرئيسية".\n• آيفون: اضغط مشاركة (⬆️) ثم "إضافة إلى الصفحة الرئيسية".');
+    }
 }
 
 function openModal(id) { document.getElementById(id).style.display = 'flex'; }
