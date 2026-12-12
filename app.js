@@ -1,5 +1,7 @@
 let currentUser = 'زائر (تجريبي)', currentCodeId = 'GUEST', isAdmin = false, trialCount = 3, editingId = null, generatedCodes = [], archiveData = [], deferredPrompt, html5QrCode;
 
+const WORKER_URL = atob("aHR0cHM6Ly9hcmNoaXZlLWFpLmFhZHpoa24ud29ya2Vycy5kZXY=");
+
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
 function installApp() {
     if (deferredPrompt) deferredPrompt.prompt();
@@ -27,9 +29,9 @@ async function pdfToImageBase64(arrayBuffer) {
     if (!window.pdfjsLib) {
         await new Promise((resolve, reject) => {
             const s = document.createElement('script');
-            s.src = 'https://cloudflare.com';
+            s.src = atob("aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvcGRmLmpzLzMuMTEuMTc0L3BkZi5taW4uanM=");
             s.onload = () => {
-                pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cloudflare.com';
+                pdfjsLib.GlobalWorkerOptions.workerSrc = atob("aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvcGRmLmpzLzMuMTEuMTc0L3BkZi53b3JrZXIubWluLmpz");
                 resolve();
             };
             s.onerror = reject;
@@ -45,12 +47,11 @@ async function pdfToImageBase64(arrayBuffer) {
     await page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
     return canvas.toDataURL('image/jpeg', 0.8);
 }
-
 async function sendToAI(imageBase64) {
     const letterBox = document.getElementById('officialLetterBody');
     letterBox.innerHTML = `<p style="color:#2563eb; font-weight:bold;">⏳ جاري قراءة الكتاب بالذكاء الاصطناعي وصياغة الرد الرسمي...</p>`;
     try {
-        const res = await fetch("/ai", {
+        const res = await fetch(WORKER_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -63,10 +64,10 @@ async function sendToAI(imageBase64) {
         if (data.success && data.replyText) {
             letterBox.innerHTML = data.replyText.replace(/\n/g, "<br>");
         } else {
-            updateOfficialLetter();
+            letterBox.innerHTML = `<p style="color:#ef4444;">⚠️ تعذر تحليل النص: ${data.error || 'تأكد من ربط AI في Cloudflare'}</p>`;
         }
     } catch (err) {
-        updateOfficialLetter();
+        letterBox.innerHTML = `<p style="color:#ef4444;">⚠️ فشل الاتصال بالخادم: ${err.message}</p>`;
     }
 }
 
@@ -84,7 +85,9 @@ function handleImageFile(event) {
                 const pageImg = await pdfToImageBase64(ev.target.result);
                 previewBox.innerHTML = `<img src="${pageImg}" style="width:100%; border-radius:8px; max-height:320px; object-fit:contain;">`;
                 await sendToAI(pageImg);
-            } catch (e) { updateOfficialLetter(); }
+            } catch (e) {
+                previewBox.innerHTML = `<p style="color:#ef4444; text-align:center;">❌ فشل تحويل ملف PDF: ${e.message}</p>`;
+            }
         };
         bufReader.readAsArrayBuffer(file);
         return;
@@ -104,12 +107,12 @@ function handleImageFile(event) {
 function updateQRCode(bookNum) {
     const container = document.getElementById('qrContainer');
     container.innerHTML = '';
-    const verifyUrl = "https://pages.dev" + bookNum;
+    const verifyUrl = window.location.origin + "?doc=" + bookNum;
     if (window.QRCode) {
         new QRCode(container, { text: verifyUrl, width: 54, height: 54 });
     } else {
         const s = document.createElement('script');
-        s.src = 'https://cloudflare.com';
+        s.src = atob("aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvcXJjb2RlanMvMS4wLjAvcXJjb2RlLm1pbi5qcw==");
         s.onload = () => new QRCode(container, { text: verifyUrl, width: 54, height: 54 });
         document.head.appendChild(s);
     }
