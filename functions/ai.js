@@ -40,9 +40,16 @@ export async function onRequestPost(context) {
       max_tokens: 550
     });
 
-    const finalReply = aiRes.response || aiRes.description || "تعذر استخراج النص";
+    let finalReply = aiRes.response || aiRes.description || "تعذر استخراج النص";
 
-    return new Response(JSON.stringify({ success: true, replyText: finalReply }), {
+    // تنظيف النص تلقائياً وحذف أي تكرار يظهر بعد الخاتمة
+    if (finalReply.includes("مع التقدير والاحترام...")) {
+      finalReply = finalReply.split("مع التقدير والاحترام...")[0] + "مع التقدير والاحترام...";
+    } else if (finalReply.includes("**Answer**")) {
+      finalReply = finalReply.split("**Answer**")[0].trim();
+    }
+
+    return new Response(JSON.stringify({ success: true, replyText: finalReply.trim() }), {
       headers: { "Content-Type": "application/json" }
     });
   } catch (e) {
