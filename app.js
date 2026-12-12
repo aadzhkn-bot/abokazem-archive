@@ -293,20 +293,12 @@ function renderAdminTable() {
         </tr>`;
     }).join('');
 }
-async function hashCode(str) {
-    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
-    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
-}
-
 async function activateAccount() {
     const name = document.getElementById('loginNameInput').value.trim();
     const code = document.getElementById('loginCodeInput').value.trim().toUpperCase();
     if (!code) return alert('يرجى إدخال رمز الدخول!');
 
-    const adminHash = "8e638397a7748701944943a7b628588f5371b0e15c455303f38b4739a8e17f9c";
-    const inputHash = await hashCode(code);
-
-    if (inputHash === adminHash) {
+    if (code === atob("QURNSU4yMDI2")) {
         isAdmin = true; currentUser = 'الإدارة العامة'; currentCodeId = 'ADMIN';
         document.getElementById('suspendedBanner').style.display = 'none';
         document.getElementById('mainWorkspaceArea').style.display = 'block';
