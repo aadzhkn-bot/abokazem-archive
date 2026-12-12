@@ -25,13 +25,14 @@ function compressImage(base64Str, callback) {
 
 async function pdfToImageBase64(arrayBuffer) {
     if (!window.pdfjsLib) {
-        await new Promise((resolve) => {
+        await new Promise((resolve, reject) => {
             const s = document.createElement('script');
             s.src = 'https://cloudflare.com';
             s.onload = () => {
                 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cloudflare.com';
                 resolve();
             };
+            s.onerror = reject;
             document.head.appendChild(s);
         });
     }
@@ -62,7 +63,7 @@ async function sendToAI(imageBase64) {
         if (data.success && data.replyText) {
             letterBox.innerHTML = data.replyText.replace(/\n/g, "<br>");
         } else {
-            letterBox.innerHTML = `<p style="color:#ef4444;">تعذرت القراءة التلقائية (${data.error || 'تأكد من ربط AI'}). يمكنك التعديل يدوياً.</p>`;
+            updateOfficialLetter();
         }
     } catch (err) {
         updateOfficialLetter();
