@@ -72,13 +72,20 @@
             <div class="official-letter-box" id="printableLetterArea">
                 <div class="letter-head">
                     <div><strong id="letterOrgName">نظام الأرشفة والرد الذكي</strong><br><span style="color:#64748b;">قسم الصادر والأرشفة</span></div>
-                    <div class="letter-qr" id="qrContainer"></div>
-                    <div style="text-align:left;"><strong>العدد:</strong> ص/104<br><strong>التاريخ:</strong> 2026/12/12</div>
+                    <div style="text-align:left;"><strong>العدد:</strong> ص/104<br><strong>التاريخ:</strong> <span id="liveLetterDate"></span></div>
                 </div>
                 <div class="letter-editable" id="officialLetterBody" contenteditable="true">
-                    <strong>إلى / وزارة التعليم العالي والبحث العلمي / المحترمون</strong><br><strong>الموضوع / تأييد صحة صدور</strong><br><br>تحية طيبة...<br>إشارة إلى كتابكم المرقم (4512 / م / 2026) في 2026/12/12، نؤيد لكم صحة صدور الوثيقة المرقمة (889) والخاصة بالخريج (أحمد علي حسن) كونها صادرة من مؤسستنا أصولياً.<br><br>مع التقدير والاحترام...
+                    <div style="text-align:center; font-weight:800; margin-bottom:6px;">إلى / الجهة المرسلة المحترمة</div>
+                    <div style="text-align:center; font-weight:800; margin-bottom:10px;">الموضوع / كتاب جوابي</div>
+                    <div style="font-weight:700;">تحية طيبة...</div>
+                    <div style="text-align:justify; line-height:1.9;">يرجى رفع الكتاب الوارد ليتم قراءته وصياغة الرد الرسمي تلقائياً...</div>
+                    <div style="text-align:left; font-weight:700; margin-top:16px;">مع التقدير والاحترام...</div>
                 </div>
-                <div class="letter-foot"><span>المرفقات: نسخة مصدقة</span><span>المدير العام / الختم الإلكتروني</span></div>
+                <div class="letter-foot" style="align-items:flex-end;">
+                    <span>المرفقات: نسخة مصدقة</span>
+                    <span>المدير العام / الختم الإلكتروني</span>
+                    <div id="qrContainer" style="width:36px; height:36px; border:1px solid #cbd5e1; padding:1px; background:#fff;"></div>
+                </div>
             </div>
             <button class="btn btn-success" id="submitActionBtn" onclick="approveAndSend()">✅ موافقة وإرسال وأرشفة نهائية</button>
         </div>
@@ -90,7 +97,7 @@
             <span style="font-size:0.78rem; color:var(--muted);">🔒 مخفي للخصوصية</span>
         </div>
         <div style="display:flex; gap:8px; margin-bottom:12px;">
-            <input type="text" id="archiveSearchInput" onkeyup="searchArchive()" placeholder="🔍 اكتب رقم الكتاب أو الجهة لإظهاره...">
+            <input type="text" id="archiveSearchInput" onkeyup="searchArchive()" placeholder="🔍 اكتب رقم الكتاب، الاسم، أو الوزارة...">
             <button class="btn btn-primary" onclick="startQRScanner()" style="white-space:nowrap;">📷 مسح QR</button>
         </div>
         <div id="qrScannerBox" style="display:none; text-align:center; background:#0f172a; padding:12px; border-radius:10px; margin-bottom:12px;">
