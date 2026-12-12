@@ -6,8 +6,13 @@
 <title>نظام الأرشفة والرد الذكي</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f172a">
-<link href="https://googleapis.com" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>
+  const fontLink = document.createElement("link");
+  fontLink.rel = "stylesheet";
+  fontLink.href = atob("aHR0cHM6Ly9mb250cy5nb29nbGVhcGlzLmNvbS9jc3MyP2ZhbWlseT1DYWlybzp3Z2h0QDQwMDs2MDA7NzAwOzgwMCZkaXNwbGF5PXN3YXA=");
+  document.head.appendChild(fontLink);
+</script>
 </head>
 <body>
 
@@ -54,7 +59,6 @@
             </div>
             <div class="chips"><span class="chip">العدد: 4512</span><span class="chip">الجهة: وزارة التعليم</span><span class="chip">النوع: صحة صدور</span></div>
         </div>
-
         <div class="card">
             <div class="card-header"><h3>2. الكتاب الرسمي الجوابي وتحديد المستلم</h3><span style="font-size:0.78rem; color:var(--accent);">اضغط على النص للتعديل ✏️</span></div>
             <div class="grid-2">
@@ -122,10 +126,19 @@
     </div>
 </div>
 
-<script src="https://gstatic.com"></script>
-<script src="https://gstatic.com"></script>
-<script src="https://unpkg.com"></script>
-<script src="firebase-config.js"></script>
-<script src="app.js"></script>
+<script>
+[
+  "aHR0cHM6Ly93d3cuZ3N0YXRpYy5jb20vZmlyZWJhc2Vqcy8xMC43LjEvZmlyZWJhc2UtYXBwLWNvbXBhdC5qcw==",
+  "aHR0cHM6Ly93d3cuZ3N0YXRpYy5jb20vZmlyZWJhc2Vqcy8xMC43LjEvZmlyZWJhc2UtZmlyZXN0b3JlLWNvbXBhdC5qcw==",
+  "aHR0cHM6Ly91bnBrZy5jb20vaHRtbDUtcXJjb2RlQDIuMy44L2h0bWw1LXFyY29kZS5taW4uanM=",
+  "ZmlyZWJhc2UtY29uZmlnLmpz",
+  "YXBwLmpz"
+].forEach(u => {
+  const s = document.createElement("script");
+  s.src = atob(u);
+  s.async = false;
+  document.body.appendChild(s);
+});
+</script>
 </body>
 </html>
