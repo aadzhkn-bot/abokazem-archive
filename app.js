@@ -1,12 +1,4 @@
-let currentUser = 'زائر (تجريبي)';
-let currentCodeId = 'GUEST';
-let isAdmin = false;
-let trialCount = 3;
-let editingId = null;
-let generatedCodes = [];
-let archiveData = [];
-let deferredPrompt;
-let html5QrCode;
+let currentUser = 'زائر (تجريبي)', currentCodeId = 'GUEST', isAdmin = false, trialCount = 3, editingId = null, generatedCodes = [], archiveData = [], deferredPrompt, html5QrCode;
 
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
 function installApp() {
@@ -31,7 +23,7 @@ function compressImage(base64Str, callback) {
     };
 }
 
-async function extractPdfText(arrayBuffer) {
+async function pdfToImageBase64(arrayBuffer) {
     if (!window.pdfjsLib) {
         await new Promise((resolve) => {
             const s = document.createElement('script');
@@ -45,27 +37,36 @@ async function extractPdfText(arrayBuffer) {
     }
     const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
     const page = await pdf.getPage(1);
-    const content = await page.getTextContent();
-    return content.items.map(item => item.str).join(' ');
+    const viewport = page.getViewport({ scale: 1.5 });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
+    return canvas.toDataURL('image/jpeg', 0.8);
 }
 
-async function sendToAI(payload) {
+async function sendToAI(imageBase64) {
     const letterBox = document.getElementById('officialLetterBody');
-    letterBox.innerHTML = `<p style="color:#2563eb; font-weight:bold;">⏳ جاري تحليل الكتاب بالذكاء الاصطناعي وصياغة الرد الرسمي...</p>`;
+    letterBox.innerHTML = `<p style="color:#2563eb; font-weight:bold;">⏳ جاري قراءة الكتاب بالذكاء الاصطناعي وصياغة الرد الرسمي...</p>`;
     try {
         const res = await fetch("/ai", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-                ...payload,
+                imageBase64: imageBase64,
                 entityType: document.getElementById('entityType').value,
                 replyType: document.getElementById('replyType').value
             })
         });
         const data = await res.json();
-        if (data.success && data.replyText) letterBox.innerHTML = data.replyText.replace(/\n/g, "<br>");
-        else updateOfficialLetter();
-    } catch (err) { updateOfficialLetter(); }
+        if (data.success && data.replyText) {
+            letterBox.innerHTML = data.replyText.replace(/\n/g, "<br>");
+        } else {
+            letterBox.innerHTML = `<p style="color:#ef4444;">تعذرت القراءة التلقائية (${data.error || 'تأكد من ربط AI'}). يمكنك التعديل يدوياً.</p>`;
+        }
+    } catch (err) {
+        updateOfficialLetter();
+    }
 }
 
 function handleImageFile(event) {
@@ -75,13 +76,14 @@ function handleImageFile(event) {
     updateQRCode(Math.floor(1000 + Math.random() * 9000));
 
     if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
-        previewBox.innerHTML = `<div style="text-align:center; padding:25px; background:#eff6ff; border:2px dashed #3b82f6; border-radius:12px;"><div style="font-size:3rem;">📄</div><strong>${file.name}</strong><p style="font-size:0.8rem; color:#64748b;">تم استلام ملف PDF وجاري قراءة محتواه...</p></div>`;
+        previewBox.innerHTML = `<div style="text-align:center; padding:20px; background:#eff6ff; border:2px dashed #3b82f6; border-radius:12px;"><div style="font-size:2.5rem;">📄</div><strong>${file.name}</strong><p style="font-size:0.8rem; color:#2563eb;">جاري تحويل صفحة PDF وقراءتها بالذكاء الاصطناعي...</p></div>`;
         const bufReader = new FileReader();
         bufReader.onload = async function(ev) {
             try {
-                const text = await extractPdfText(ev.target.result);
-                await sendToAI({ pdfText: text || file.name });
-            } catch (e) { await sendToAI({ pdfText: file.name }); }
+                const pageImg = await pdfToImageBase64(ev.target.result);
+                previewBox.innerHTML = `<img src="${pageImg}" style="width:100%; border-radius:8px; max-height:320px; object-fit:contain;">`;
+                await sendToAI(pageImg);
+            } catch (e) { updateOfficialLetter(); }
         };
         bufReader.readAsArrayBuffer(file);
         return;
@@ -92,15 +94,24 @@ function handleImageFile(event) {
         const rawData = e.target.result;
         previewBox.innerHTML = `<img src="${rawData}" style="width:100%; border-radius:8px; max-height:320px; object-fit:contain;">`;
         compressImage(rawData, async (lightBase64) => {
-            await sendToAI({ imageBase64: lightBase64 });
+            await sendToAI(lightBase64);
         });
     };
     reader.readAsDataURL(file);
 }
 
 function updateQRCode(bookNum) {
-    const verifyUrl = encodeURIComponent("https://pages.dev" + bookNum);
-    document.getElementById('qrContainer').innerHTML = `<img src="https://qrserver.com{verifyUrl}" alt="QR" style="width:54px; height:54px; border-radius:4px;">`;
+    const container = document.getElementById('qrContainer');
+    container.innerHTML = '';
+    const verifyUrl = "https://pages.dev" + bookNum;
+    if (window.QRCode) {
+        new QRCode(container, { text: verifyUrl, width: 54, height: 54 });
+    } else {
+        const s = document.createElement('script');
+        s.src = 'https://cloudflare.com';
+        s.onload = () => new QRCode(container, { text: verifyUrl, width: 54, height: 54 });
+        document.head.appendChild(s);
+    }
 }
 
 async function loadCloudData() {
