@@ -10,6 +10,11 @@ export async function onRequestPost(context) {
     const body = await request.json();
     const imageUrl = body.imageBase64.startsWith("data:") ? body.imageBase64 : `data:image/jpeg;base64,${body.imageBase64}`;
 
+    // إرسال الموافقة على ترخيص Meta تلقائياً
+    try {
+      await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", { prompt: "agree" });
+    } catch (ignore) {}
+
     const aiRes = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", {
       messages: [
         {
