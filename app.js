@@ -16,12 +16,12 @@ function compressImage(base64Str, callback) {
     img.src = base64Str;
     img.onload = () => {
         const canvas = document.createElement('canvas');
-        const maxW = 900;
+        const maxW = 1400;
         const scale = maxW / img.width;
         canvas.width = img.width > maxW ? maxW : img.width;
         canvas.height = img.width > maxW ? img.height * scale : img.height;
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        callback(canvas.toDataURL('image/jpeg', 0.75));
+        callback(canvas.toDataURL('image/jpeg', 0.85));
     };
 }
 
@@ -40,12 +40,12 @@ async function pdfToImageBase64(arrayBuffer) {
     }
     const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
     const page = await pdf.getPage(1);
-    const viewport = page.getViewport({ scale: 1.5 });
+    const viewport = page.getViewport({ scale: 2.0 });
     const canvas = document.createElement('canvas');
     canvas.width = viewport.width;
     canvas.height = viewport.height;
     await page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
-    return canvas.toDataURL('image/jpeg', 0.8);
+    return canvas.toDataURL('image/jpeg', 0.85);
 }
 async function sendToAI(imageBase64) {
     const letterBox = document.getElementById('officialLetterBody');
@@ -124,11 +124,11 @@ function updateQRCode(bookNum) {
     container.innerHTML = '';
     const verifyUrl = window.location.origin + "?doc=" + bookNum;
     if (window.QRCode) {
-        new QRCode(container, { text: verifyUrl, width: 54, height: 54 });
+        new QRCode(container, { text: verifyUrl, width: 32, height: 32 });
     } else {
         const s = document.createElement('script');
         s.src = atob("aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvcXJjb2RlanMvMS4wLjAvcXJjb2RlLm1pbi5qcw==");
-        s.onload = () => new QRCode(container, { text: verifyUrl, width: 54, height: 54 });
+        s.onload = () => new QRCode(container, { text: verifyUrl, width: 32, height: 32 });
         document.head.appendChild(s);
     }
 }
@@ -180,8 +180,8 @@ function previewRecord(id) {
     if (window.QRCode) {
         new QRCode(document.getElementById('modalQrBox'), {
             text: window.location.origin + "?doc=" + item.num,
-            width: 40,
-            height: 40
+            width: 34,
+            height: 34
         });
     }
 }
@@ -212,7 +212,7 @@ function printRecord(id) {
     const today = new Date().toLocaleDateString('en-GB');
     const qrImg = document.querySelector('#qrContainer img')?.src || document.querySelector('#qrContainer canvas')?.toDataURL() || '';
     const printWin = window.open('', '_blank');
-    printWin.document.write(`<html dir="rtl"><head><title>طباعة كتاب ${item.num}</title><style>body{font-family:'Cairo',Arial; padding:40px; line-height:2;} .head{border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px; display:flex; justify-content:space-between;} .foot-qr{margin-top:30px; display:flex; justify-content:flex-end;}</style></head><body><div class="head"><div><strong>${document.getElementById('letterOrgName').innerText}</strong><br>قسم الصادر والأرشفة</div><div style="text-align:left;"><strong>العدد:</strong> ${item.num}<br><strong>التاريخ:</strong> ${today}</div></div><div>${item.letterHtml}</div><div class="foot-qr">${qrImg ? `<img src="${qrImg}" width="42" height="42" style="border:1px solid #ccc; padding:2px;">` : ''}</div><script>window.onload=function(){window.print();window.close();}<\/script></body></html>`);
+    printWin.document.write(`<html dir="rtl"><head><title>طباعة كتاب ${item.num}</title><style>body{font-family:'Cairo',Arial; padding:40px; line-height:2;} .head{border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px; display:flex; justify-content:space-between;} .foot-qr{margin-top:30px; display:flex; justify-content:flex-end;}</style></head><body><div class="head"><div><strong>${document.getElementById('letterOrgName').innerText}</strong><br>قسم الصادر والأرشفة</div><div style="text-align:left;"><strong>العدد:</strong> ${item.num}<br><strong>التاريخ:</strong> ${today}</div></div><div>${item.letterHtml}</div><div class="foot-qr">${qrImg ? `<img src="${qrImg}" width="36" height="36" style="border:1px solid #ccc; padding:2px;">` : ''}</div><script>window.onload=function(){window.print();window.close();}<\/script></body></html>`);
     printWin.document.close();
 }
 async function deleteRecord(id) {
@@ -331,6 +331,10 @@ async function approveAndSend() {
 }
 
 window.onload = async function() {
+    const d = new Date();
+    const todayStr = d.getFullYear() + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0');
+    const dateEl = document.getElementById('liveLetterDate');
+    if (dateEl) dateEl.innerText = todayStr;
     updateQRCode('4512');
     await loadCloudData();
 };
