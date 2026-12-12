@@ -11,15 +11,16 @@ export async function onRequestPost(context) {
           content: [
             {
               type: "text",
-              text: `اقرأ هذه الوثيقة واستخرج البيانات المكتوبة فيها بصيغة JSON فقط:
-{
-  "entity": "اسم الوزارة أو الجامعة أو الدائرة المرسلة",
-  "subject": "موضوع الكتاب الحقيقي (مثلاً: صحة صدور وثيقة تخرج، إجازة اعتيادية، نقل، كتاب شكر)",
-  "num": "رقم الكتاب أو العدد",
-  "date": "تاريخ الكتاب",
-  "person": "الاسم الكامل للشخص المعني في الكتاب",
-  "reply_body": "جملة الرد الإداري المناسبة لموضوع الكتاب (مثلاً: نؤيد لكم صحة صدور الوثيقة المذكورة أعلاه كونها صادرة من مؤسستنا أصولياً، أو: نود إعلامكم بالموافقة الأصولية على الطلب المبين أعلاه)"
-}`
+              text: `اقرأ هذه الوثيقة الرسمية بدقة واستخرج المعلومات الموجودة فيها:
+1. entity: اسم الوزارة أو الجامعة أو المديرية أو الدائرة المرسلة في الترويسة.
+2. subject: موضوع الكتاب الرسمي.
+3. num: رقم الكتاب أو العدد (مثل 211).
+4. date: تاريخ الكتاب.
+5. person: اسم الشخص أو الجهة المعنية في متن الكتاب.
+6. reply_body: صغ جملة رد إداري عراقي رسمي ومختصر يناسب موضوع هذا الكتاب (مثلاً: نؤيد لكم صحة صدور الوثيقة المذكورة أعلاه، أو: نود إعلامكم بالموافقة الأصولية على ما ورد في كتابكم).
+
+أجب بصيغة JSON فقط بهذا الشكل:
+{"entity":"...","subject":"...","num":"...","date":"...","person":"...","reply_body":"..."}`
             },
             {
               type: "image_url",
@@ -28,12 +29,11 @@ export async function onRequestPost(context) {
           ]
         }
       ],
+      response_format: { type: "json_object" },
       temperature: 0.1,
-      max_tokens: 450
+      max_tokens: 500
     });
 
-    const rawText = visionRes.response || "";
-    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
     let info = {
       entity: "الجهة المختصة",
       subject: "إجابة رسمية",
@@ -43,16 +43,20 @@ export async function onRequestPost(context) {
       reply_body: "نود إعلامكم بالموافقة الأصولية على الطلب المبين تفاصيله أعلاه حسب الضوابط والتعليمات النافذة"
     };
 
-    if (jsonMatch) {
-      try {
-        const parsed = JSON.parse(jsonMatch[0]);
-        if (parsed.entity) info.entity = parsed.entity;
-        if (parsed.subject) info.subject = parsed.subject;
-        if (parsed.num) info.num = parsed.num;
-        if (parsed.date) info.date = parsed.date;
-        if (parsed.person) info.person = parsed.person;
-        if (parsed.reply_body) info.reply_body = parsed.reply_body;
-      } catch (e) {}
+    try {
+      const parsed = typeof visionRes.response === "object" ? visionRes.response : JSON.parse(visionRes.response);
+      if (parsed.entity) info.entity = parsed.entity;
+      if (parsed.subject) info.subject = parsed.subject;
+      if (parsed.num) info.num = parsed.num;
+      if (parsed.date) info.date = parsed.date;
+      if (parsed.person) info.person = parsed.person;
+      if (parsed.reply_body) info.reply_body = parsed.reply_body;
+    } catch (e) {
+      // في حال رجع كنص عادي نستخرج ما أمكن
+      const match = String(visionRes.response).match(/\{[\s\S]*\}/);
+      if (match) {
+        try { info = { ...info, ...JSON.parse(match[0]) }; } catch (err) {}
+      }
     }
 
     if (body.replyType === "reject") {
