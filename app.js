@@ -1,6 +1,6 @@
 let currentUser = 'زائر (تجريبي)', currentCodeId = 'GUEST', isAdmin = false, trialCount = 3, editingId = null, generatedCodes = [], archiveData = [], deferredPrompt, html5QrCode;
 
-const WORKER_URL = atob("aHR0cHM6Ly9hcnNoZWYtYWkuYWFkemhrbi53b3JrZXJzLmRldg==");
+const WORKER_URL = "/ai";
 
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
 function installApp() {
