@@ -132,7 +132,6 @@ function updateQRCode(bookNum) {
         document.head.appendChild(s);
     }
 }
-
 async function loadCloudData() {
     try {
         const codesSnap = await db.collection("codes").get();
@@ -162,6 +161,7 @@ function searchArchive() {
 
     tbody.innerHTML = filtered.map(item => `<tr><td><strong>${item.num}</strong></td><td>${item.entity}</td><td>${item.channel}<br><small style="color:#64748b;">${item.address}</small></td><td><div style="display:flex; flex-wrap:wrap; gap:4px;"><button class="btn" style="background:#3b82f6; color:white; padding:5px 8px; font-size:0.75rem;" onclick="previewRecord('${item.id}')">👁️ معاينة</button><button class="btn" style="background:#f59e0b; color:white; padding:5px 8px; font-size:0.75rem;" onclick="editRecord('${item.id}')">✏️ تعديل</button><button class="btn" style="background:#10b981; color:white; padding:5px 8px; font-size:0.75rem;" onclick="downloadRecord('${item.id}')">⬇️ تنزيل</button><button class="btn" style="background:#0f172a; color:white; padding:5px 8px; font-size:0.75rem;" onclick="printRecord('${item.id}')">🖨️ طباعة</button><button class="btn" style="background:#ef4444; color:white; padding:5px 8px; font-size:0.75rem;" onclick="deleteRecord('${item.id}')">🗑️ مسح</button></div></td></tr>`).join('');
 }
+
 function previewRecord(id) {
     const item = archiveData.find(x => x.id === id);
     if (!item) return;
@@ -172,8 +172,18 @@ function previewRecord(id) {
         </div>
         <div style="background:#ffffff; padding:18px; border-radius:8px; border:1px solid #e2e8f0; text-align:right; direction:rtl;">
             ${item.letterHtml}
+            <div style="display:flex; justify-content:flex-end; margin-top:16px; padding-top:8px; border-top:1px dashed #e2e8f0;">
+                <div id="modalQrBox" style="padding:2px; background:#fff; border:1px solid #cbd5e1;" title="كود التحقق"></div>
+            </div>
         </div>`;
     openModal('previewModal');
+    if (window.QRCode) {
+        new QRCode(document.getElementById('modalQrBox'), {
+            text: window.location.origin + "?doc=" + item.num,
+            width: 40,
+            height: 40
+        });
+    }
 }
 
 function editRecord(id) {
@@ -200,11 +210,11 @@ function printRecord(id) {
     const item = archiveData.find(x => x.id === id);
     if (!item) return;
     const today = new Date().toLocaleDateString('en-GB');
+    const qrImg = document.querySelector('#qrContainer img')?.src || document.querySelector('#qrContainer canvas')?.toDataURL() || '';
     const printWin = window.open('', '_blank');
-    printWin.document.write(`<html dir="rtl"><head><title>طباعة كتاب ${item.num}</title><style>body{font-family:'Cairo',Arial; padding:40px; line-height:2;} .head{border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px; display:flex; justify-content:space-between;}</style></head><body><div class="head"><div><strong>${document.getElementById('letterOrgName').innerText}</strong><br>قسم الصادر والأرشفة</div><div style="text-align:left;"><strong>العدد:</strong> ${item.num}<br><strong>التاريخ:</strong> ${today}</div></div><div>${item.letterHtml}</div><script>window.onload=function(){window.print();window.close();}<\/script></body></html>`);
+    printWin.document.write(`<html dir="rtl"><head><title>طباعة كتاب ${item.num}</title><style>body{font-family:'Cairo',Arial; padding:40px; line-height:2;} .head{border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px; display:flex; justify-content:space-between;} .foot-qr{margin-top:30px; display:flex; justify-content:flex-end;}</style></head><body><div class="head"><div><strong>${document.getElementById('letterOrgName').innerText}</strong><br>قسم الصادر والأرشفة</div><div style="text-align:left;"><strong>العدد:</strong> ${item.num}<br><strong>التاريخ:</strong> ${today}</div></div><div>${item.letterHtml}</div><div class="foot-qr">${qrImg ? `<img src="${qrImg}" width="42" height="42" style="border:1px solid #ccc; padding:2px;">` : ''}</div><script>window.onload=function(){window.print();window.close();}<\/script></body></html>`);
     printWin.document.close();
 }
-
 async function deleteRecord(id) {
     if (confirm('حذف الكتاب نهائياً؟')) {
         await db.collection("archives").doc(id).delete();
