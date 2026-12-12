@@ -8,26 +8,34 @@ export async function onRequestPost(context) {
     }
 
     const body = await request.json();
-    const base64Data = body.imageBase64.includes(",") ? body.imageBase64.split(",")[1] : body.imageBase64;
-    const binStr = atob(base64Data);
-    const imgArray = Array.from(binStr, c => c.charCodeAt(0));
+    const imageUrl = body.imageBase64.startsWith("data:") ? body.imageBase64 : `data:image/jpeg;base64,${body.imageBase64}`;
 
-    const visionRes = await env.AI.run("@cf/llava-hf/llava-1.5-7b-hf", {
-      image: imgArray,
-      prompt: "Extract all Arabic text, names, numbers, dates, sender organization, and subject from this official document.",
-      max_tokens: 512
-    });
-
-    const extractedText = visionRes.description || "كتاب رسمي وارد";
-
-    const replyRes = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
+    const aiRes = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", {
       messages: [
-        { role: "system", content: "أنت سكرتير إداري عراقي محترف. اكتب كتاباً رسمياً جوابياً باللغة العربية الفصحى يتضمن (إلى / الجهة المرسلة، الموضوع، إشارة إلى كتابكم... ونص الرد الرسمي المناسب مع التقدير). اكتب نص الكتاب فقط بدون مقدمات." },
-        { role: "user", content: `محتوى الكتاب الوارد: ${extractedText}\nنوع الجهة: ${body.entityType}\nنوع الرد: ${body.replyType}` }
-      ]
+        {
+          role: "system",
+          content: "أنت سكرتير إداري عراقي محترف. اقرأ صورة الكتاب الرسمي المرفقة بدقة واستخرج كافة بياناتها (الجهة المرسلة، رقم الكتاب، التاريخ، الاسم، والموضوع)، ثم اكتب مباشرة كتاباً رسمياً جوابياً باللغة العربية الفصحى يتضمن (إلى / الجهة المرسلة، الموضوع، إشارة إلى كتابكم المرقم... ونص الرد الرسمي المناسب مع التقدير). اكتب نص الكتاب الجوابي فقط بدون أي مقدمات أو شروحات."
+        },
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: `اقرأ هذا الكتاب واكتب الرد الرسمي المناسب له. نوع الجهة: ${body.entityType}، نوع الرد المطلوب: ${body.replyType}`
+            },
+            {
+              type: "image_url",
+              image_url: { url: imageUrl }
+            }
+          ]
+        }
+      ],
+      max_tokens: 800
     });
 
-    return new Response(JSON.stringify({ success: true, replyText: replyRes.response }), {
+    const finalReply = aiRes.response || aiRes.description || "تعذر استخراج النص";
+
+    return new Response(JSON.stringify({ success: true, replyText: finalReply }), {
       headers: { "Content-Type": "application/json" }
     });
   } catch (e) {
