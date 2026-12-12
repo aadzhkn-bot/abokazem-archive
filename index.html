@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام الأرشفة والرد الذكي</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<link href="https://googleapis.com" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="brand">
+        <div class="brand-icon">📑</div>
+        <div><h1 id="workspaceTitle">نظام الأرشفة والرد الذكي</h1><span id="workspaceSub">النسخة التجريبية المفتوحة (Test Mode)</span></div>
+    </div>
+    <div class="nav-actions">
+        <span class="badge-mode" id="planBadge">وضع التجربة (متبقي 3 كتب)</span>
+        <button class="btn btn-install" onclick="installApp()">📲 تثبيت التطبيق</button>
+        <button class="btn btn-primary" onclick="openModal('loginModal')">🔑 دخول المشتركين / الأدمن</button>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="card" id="adminPanel" style="display:none; border:2px solid #3b82f6; margin-bottom:20px; background:#eff6ff;">
+        <div class="card-header"><h3>👑 لوحة تحكم الأدمن (توليد الأكواد ومراقبة المشتركين)</h3><button class="btn" style="background:#ef4444; color:white;" onclick="location.reload()">خروج</button></div>
+        <div class="grid-2">
+            <div><label>اسم المشترك أو الجهة:</label><input type="text" id="newClientName" placeholder="مثال: مكتب الأستاذ علي"></div>
+            <div><label>مدة صلاحية الكود:</label><select id="codeDuration"><option value="ساعة واحدة">⏳ ساعة واحدة</option><option value="يوم واحد">📅 يوم واحد</option><option value="أسبوع واحد">🗓️ أسبوع واحد</option><option value="شهر واحد" selected>📆 شهر واحد</option><option value="سنة كاملة">🏆 سنة كاملة</option><option value="دائمي">♾️ دائمي (مدى الحياة)</option></select></div>
+        </div>
+        <button class="btn btn-primary" style="width:100%;" onclick="generateCode()">⚡ توليد كود اشتراك جديد</button>
+        <div class="code-display" id="generatedCodeBox" style="display:none;"></div>
+        <div style="overflow-x:auto; margin-top:12px;"><table id="adminCodesTable"><thead><tr><th>الكود</th><th>المدة</th><th>المشترك</th><th>الحالة</th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div class="hero-upload">
+        <p style="margin:0 0 12px 0; font-weight:700;">صور الكتاب بالكاميرا أو اختره من الاستوديو ليتم أرشفته وصياغة الرد الرسمي تلقائياً</p>
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleImageFile(event)">
+        <input type="file" id="galleryInput" accept="image/*,.pdf" style="display:none;" onchange="handleImageFile(event)">
+        <button class="btn btn-primary" onclick="document.getElementById('cameraInput').click()">📷 تصوير بالكاميرا</button>
+        <button class="btn" style="background:#0f172a; color:white;" onclick="document.getElementById('galleryInput').click()">🖼️ من الاستوديو / ملف</button>
+    </div>
+
+    <div class="workspace">
+        <div class="card">
+            <div class="card-header"><h3>1. معاينة الكتاب الوارد (مؤرشف تلقائياً)</h3><span style="color:var(--success); font-size:0.8rem; font-weight:700;">● جاهز</span></div>
+            <div class="incoming-paper" id="incomingPaperBox">
+                <div style="text-align:center; font-weight:800; margin-bottom:8px;">جمهورية العراق<br>وزارة التعليم العالي والبحث العلمي</div>
+                <p><strong>العدد:</strong> 4512 / م / 2026 | <strong>التاريخ:</strong> 2026/12/12</p>
+                <p><strong>الموضوع:</strong> طلب تأييد صحة صدور وثيقة تخرج</p>
+                <p>تحية طيبة... يرجى التفضل بتأييد صحة صدور الوثيقة المرقمة (889) الخاصة بالخريج (أحمد علي حسن) وتزويدنا بالإجابة أصولياً.</p>
+            </div>
+            <div class="chips"><span class="chip">العدد: 4512</span><span class="chip">الجهة: وزارة التعليم</span><span class="chip">النوع: صحة صدور</span></div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h3>2. الكتاب الرسمي الجوابي وتحديد المستلم</h3><span style="font-size:0.78rem; color:var(--accent);">اضغط على النص للتعديل ✏️</span></div>
+            <div class="grid-2">
+                <div><label>نوع الجهة:</label><option value="gov">وزارة / دائرة حكومية</option><option value="company">شركة / مؤسسة خاصة</option><option value="citizen">مواطن / مراجع</option></select></div>
+                <div><label>نوع الرد:</label><select id="replyType" onchange="updateOfficialLetter()"><option value="approve">كتاب تأييد وموافقة</option><option value="reject">كتاب اعتذار / عدم موافقة</option><option value="pending">كتاب إحالة للتدقيق</option></select></div>
+            </div>
+            <div class="grid-2">
+                <div><label>قناة الإرسال:</label><select id="channelSelect" onchange="updateRecipientPlaceholder()"><option value="إيميل رسمي">📧 بريد إلكتروني</option><option value="تليجرام">✈️ تليجرام</option><option value="هاتف / واتساب">📱 هاتف / واتساب</option><option value="موقع رسمي">🌐 موقع رسمي (API)</option></select></div>
+                <div><label>عنوان المستلم (قابل للتعديل):</label><input type="text" id="recipientAddress" value="studies@mohesr.gov.iq"></div>
+            </div>
+            <div class="official-letter-box" id="printableLetterArea">
+                <div class="letter-head">
+                    <div><strong id="letterOrgName">نظام الأرشفة والرد الذكي</strong><br><span style="color:#64748b;">قسم الصادر والأرشفة</span></div>
+                    <div class="letter-qr" id="qrContainer"></div>
+                    <div style="text-align:left;"><strong>العدد:</strong> ص/104<br><strong>التاريخ:</strong> 2026/12/12</div>
+                </div>
+                <div class="letter-editable" id="officialLetterBody" contenteditable="true">
+                    <strong>إلى / وزارة التعليم العالي والبحث العلمي / المحترمون</strong><br><strong>الموضوع / تأييد صحة صدور</strong><br><br>تحية طيبة...<br>إشارة إلى كتابكم المرقم (4512 / م / 2026) في 2026/12/12، نؤيد لكم صحة صدور الوثيقة المرقمة (889) والخاصة بالخريج (أحمد علي حسن) كونها صادرة من مؤسستنا أصولياً.<br><br>مع التقدير والاحترام...
+                </div>
+                <div class="letter-foot"><span>المرفقات: نسخة مصدقة</span><span>المدير العام / الختم الإلكتروني</span></div>
+            </div>
+            <button class="btn btn-success" id="submitActionBtn" onclick="approveAndSend()">✅ موافقة وإرسال وأرشفة نهائية</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 id="archiveHeaderTitle">3. الأرشيف المحمي (مخفي - ابحث لإظهار الكتب)</h3>
+            <span style="font-size:0.78rem; color:var(--muted);">🔒 مخفي للخصوصية</span>
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <input type="text" id="archiveSearchInput" onkeyup="searchArchive()" placeholder="🔍 اكتب رقم الكتاب أو الجهة لإظهاره...">
+            <button class="btn btn-primary" onclick="startQRScanner()" style="white-space:nowrap;">📷 مسح QR</button>
+        </div>
+        <div id="qrScannerBox" style="display:none; text-align:center; background:#0f172a; padding:12px; border-radius:10px; margin-bottom:12px;">
+            <p style="color:white; margin:0 0 8px 0; font-size:0.85rem;">وجّه الكاميرا نحو كود QR المطبوع على الكتاب</p>
+            <div id="reader" style="width:100%; max-width:320px; margin:auto; border-radius:8px; overflow:hidden;"></div>
+            <button class="btn" style="background:#ef4444; color:white; margin-top:8px;" onclick="stopQRScanner()">إغلاق الكاميرا</button>
+        </div>
+        <div id="archiveHiddenNotice" style="text-align:center; padding:24px; background:#f8fafc; border-radius:10px; border:1px dashed #cbd5e1; color:var(--muted);">
+            🔒 <strong>السجلات المؤرشفة مخفية حالياً.</strong><br>اكتب في مربع البحث أعلاه أو امسح كود QR لإظهار الكتاب المطلوب والتحكم به.
+        </div>
+        <div id="archiveResultsWrapper" style="display:none; overflow-x:auto;">
+            <table id="archiveTable">
+                <thead><tr><th>العدد</th><th>الجهة</th><th>القناة والمستلم</th><th>الإجراءات (تحكم كامل)</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="previewModal">
+    <div class="modal-content" style="max-width:600px;">
+        <div class="card-header"><h3>👁️ معاينة الكتاب المؤرشف</h3><button class="btn" style="background:#f1f5f9;" onclick="closeModal('previewModal')">✕</button></div>
+        <div id="previewModalBody" style="line-height:1.8; font-size:0.92rem; background:#f8fafc; padding:16px; border-radius:10px; border:1px solid #cbd5e1;"></div>
+    </div>
+</div>
+
+<div class="modal" id="loginModal">
+    <div class="modal-content">
+        <div class="card-header"><h3>🔑 تفعيل الاشتراك أو دخول الإدارة</h3><button class="btn" style="background:#f1f5f9;" onclick="closeModal('loginModal')">✕</button></div>
+        <div style="margin-bottom:12px;"><label>الاسم أو اسم المؤسسة:</label><input type="text" id="loginNameInput" placeholder="اكتب اسمك أو اسم دائرتك"></div>
+        <div style="margin-bottom:16px;"><label>كود التفعيل:</label><input type="text" id="loginCodeInput" placeholder="أدخل الكود هنا (للأدمن: ADMIN2026)"></div>
+        <button class="btn btn-primary" style="width:100%; padding:12px;" onclick="activateAccount()">دخول وتخصيص الواجهة</button>
+    </div>
+</div>
+
+<script src="https://gstatic.com"></script>
+<script src="https://gstatic.com"></script>
+<script src="https://unpkg.com"></script>
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
