@@ -3,15 +3,15 @@
   "short_name": "الأرشفة الذكية",
   "description": "نظام أتمتة الأرشفة والردود الرسمية بالذكاء الاصطناعي",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
-  "orientation": "any",
   "icons": [
     {
-      "src": "https://flaticon.com",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='115' fill='%230f172a'/%3E%3Ctext x='256' y='275' font-family='Arial, sans-serif' font-weight='900' font-size='145' fill='%2338bdf8' text-anchor='middle' letter-spacing='-3'%3EARC%3C/text%3E%3Ctext x='256' y='355' font-family='Arial, sans-serif' font-weight='700' font-size='38' fill='%2394a3b8' text-anchor='middle' letter-spacing='4'%3EARCHIVE AI%3C/text%3E%3C/svg%3E",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ]
