@@ -49,7 +49,7 @@ async function pdfToImageBase64(arrayBuffer) {
 }
 async function sendToAI(imageBase64) {
     const letterBox = document.getElementById('officialLetterBody');
-    letterBox.innerHTML = `<p style="color:#2563eb; font-weight:bold;">⏳ جاري قراءة الكتاب بالذكاء الاصطناعي وصياغة الرد الرسمي...</p>`;
+    letterBox.innerHTML = `<p style="color:#2563eb; font-weight:bold; text-align:center;">⏳ جاري قراءة الكتاب بالذكاء الاصطناعي وصياغة الرد الرسمي...</p>`;
     try {
         const entityEl = document.getElementById('entityType');
         const replyEl = document.getElementById('replyType');
@@ -64,7 +64,20 @@ async function sendToAI(imageBase64) {
         });
         const data = await res.json();
         if (data.success && data.replyText) {
-            letterBox.innerHTML = data.replyText.replace(/\n/g, "<br>");
+            const lines = data.replyText.split('\n').map(l => l.trim()).filter(l => l !== "");
+            let formattedHtml = "";
+            lines.forEach(line => {
+                if (line.startsWith("إلى") || line.startsWith("الموضوع")) {
+                    formattedHtml += `<div style="text-align:center; font-weight:800; font-size:1rem; margin-bottom:6px; color:#0f172a;">${line}</div>`;
+                } else if (line.startsWith("مع التقدير")) {
+                    formattedHtml += `<div style="text-align:left; font-weight:700; margin-top:16px; padding-left:20px;">${line}</div>`;
+                } else if (line.startsWith("تحية طيبة")) {
+                    formattedHtml += `<div style="text-align:right; font-weight:700; margin-top:10px; margin-bottom:4px;">${line}</div>`;
+                } else {
+                    formattedHtml += `<div style="text-align:justify; line-height:1.9; margin-bottom:8px;">${line}</div>`;
+                }
+            });
+            letterBox.innerHTML = formattedHtml;
         } else {
             letterBox.innerHTML = `<p style="color:#ef4444;">⚠️ تعذر تحليل النص: ${data.error || 'تأكد من ربط AI في Cloudflare'}</p>`;
         }
@@ -138,7 +151,12 @@ function searchArchive() {
     const tbody = document.querySelector('#archiveTable tbody');
     if (!q) { notice.style.display = 'block'; wrapper.style.display = 'none'; return; }
 
-    const filtered = archiveData.filter(x => (x.num && x.num.toLowerCase().includes(q)) || (x.entity && x.entity.toLowerCase().includes(q)) || (x.address && x.address.toLowerCase().includes(q)));
+    const filtered = archiveData.filter(x => 
+        (x.num && x.num.toLowerCase().includes(q)) || 
+        (x.entity && x.entity.toLowerCase().includes(q)) || 
+        (x.address && x.address.toLowerCase().includes(q)) ||
+        (x.letterHtml && x.letterHtml.toLowerCase().includes(q))
+    );
     notice.style.display = 'none'; wrapper.style.display = 'block';
     if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#ef4444; padding:16px;">لا توجد نتائج مطابقة لبحثك!</td></tr>`; return; }
 
@@ -147,7 +165,14 @@ function searchArchive() {
 function previewRecord(id) {
     const item = archiveData.find(x => x.id === id);
     if (!item) return;
-    document.getElementById('previewModalBody').innerHTML = `<p><strong>العدد:</strong> ${item.num} | <strong>الجهة:</strong> ${item.entity}</p><p><strong>قناة الإرسال:</strong> ${item.channel} (${item.address})</p><hr><div>${item.letterHtml}</div>`;
+    document.getElementById('previewModalBody').innerHTML = `
+        <div style="display:flex; justify-content:space-between; border-bottom:2px solid #0f172a; padding-bottom:8px; margin-bottom:14px; font-size:0.85rem;">
+            <div><strong>العدد:</strong> ${item.num}<br><strong>الجهة:</strong> ${item.entity}</div>
+            <div style="text-align:left;"><strong>القناة:</strong> ${item.channel}<br><small>${item.address}</small></div>
+        </div>
+        <div style="background:#ffffff; padding:18px; border-radius:8px; border:1px solid #e2e8f0; text-align:right; direction:rtl;">
+            ${item.letterHtml}
+        </div>`;
     openModal('previewModal');
 }
 
@@ -174,8 +199,9 @@ function downloadRecord(id) {
 function printRecord(id) {
     const item = archiveData.find(x => x.id === id);
     if (!item) return;
+    const today = new Date().toLocaleDateString('en-GB');
     const printWin = window.open('', '_blank');
-    printWin.document.write(`<html dir="rtl"><head><title>طباعة</title><style>body{font-family:'Cairo',Arial; padding:40px; line-height:2;} .head{border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px; display:flex; justify-content:space-between;}</style></head><body><div class="head"><div><strong>${document.getElementById('letterOrgName').innerText}</strong><br>قسم الصادر والأرشفة</div><div><strong>العدد:</strong> ${item.num}<br><strong>التاريخ:</strong> 2026/12/12</div></div><div>${item.letterHtml}</div><script>window.onload=function(){window.print();window.close();}<\/script></body></html>`);
+    printWin.document.write(`<html dir="rtl"><head><title>طباعة كتاب ${item.num}</title><style>body{font-family:'Cairo',Arial; padding:40px; line-height:2;} .head{border-bottom:2px solid #000; padding-bottom:10px; margin-bottom:20px; display:flex; justify-content:space-between;}</style></head><body><div class="head"><div><strong>${document.getElementById('letterOrgName').innerText}</strong><br>قسم الصادر والأرشفة</div><div style="text-align:left;"><strong>العدد:</strong> ${item.num}<br><strong>التاريخ:</strong> ${today}</div></div><div>${item.letterHtml}</div><script>window.onload=function(){window.print();window.close();}<\/script></body></html>`);
     printWin.document.close();
 }
 
@@ -268,7 +294,7 @@ function updateOfficialLetter() {
     const type = replyEl ? replyEl.value : 'approve';
     let toLine = entity === 'gov' ? 'إلى / الجهة المرسلة المحترمة' : entity === 'company' ? 'إلى / السادة إدارة الشركة المحترمون' : 'إلى / المواطن المحترم';
     let msg = type === 'approve' ? 'نؤيد لكم صحة صدور الوثيقة والموافقة أصولياً.' : type === 'reject' ? 'نعتذر عن إجابة طلبكم في الوقت الحاضر.' : 'نود إعلامكم بإحالة كتابكم للتدقيق.';
-    document.getElementById('officialLetterBody').innerHTML = `<strong>${toLine}</strong><br><strong>الموضوع / كتاب جوابي</strong><br><br>تحية طيبة...<br>إشارة إلى كتابكم الوارد، ${msg}<br><br>مع التقدير والاحترام...`;
+    document.getElementById('officialLetterBody').innerHTML = `<div style="text-align:center; font-weight:800; margin-bottom:6px;">${toLine}</div><div style="text-align:center; font-weight:800; margin-bottom:10px;">الموضوع / كتاب جوابي</div><div style="font-weight:700;">تحية طيبة...</div><div style="text-align:justify; line-height:1.9;">إشارة إلى كتابكم الوارد، ${msg}</div><div style="text-align:left; font-weight:700; margin-top:16px;">مع التقدير والاحترام...</div>`;
 }
 
 async function approveAndSend() {
