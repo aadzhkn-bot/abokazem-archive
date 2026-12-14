@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم الإدارة - نظام الأرشفة الذكي</title>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <script src="https://gstatic.com"></script>
+    <script src="https://gstatic.com"></script>
+    <script src="./firebase-config.js"></script>
+    <style>
+        body { font-family: 'Cairo', sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; }
+        .container { max-width: 850px; margin: 0 auto; }
+        .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 20px; margin-bottom: 20px; }
+        h1, h2 { margin-top: 0; color: #38bdf8; }
+        input, select { width: 100%; padding: 12px; margin: 8px 0 16px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: white; font-family: 'Cairo'; box-sizing: border-box; }
+        .btn { background: #2563eb; color: white; border: none; padding: 12px 20px; border-radius: 10px; font-family: 'Cairo'; font-weight: bold; cursor: pointer; width: 100%; font-size: 1rem; }
+        .btn-danger { background: #ef4444; padding: 6px 12px; font-size: 0.85rem; width: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: right; border-bottom: 1px solid #334155; font-size: 0.9rem; }
+        th { color: #94a3b8; }
+        .code-box { background: #064e3b; color: #34d399; padding: 15px; border-radius: 10px; text-align: center; font-size: 1.3rem; font-weight: bold; margin-top: 15px; display: none; border: 1px dashed #10b981; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="card" id="loginCard">
+        <h1>👑 بوابة الإدارة المستقلة</h1>
+        <p style="color:#94a3b8;">أدخل رمز الإدارة السري للوصول إلى لوحة التحكم الشاملة:</p>
+        <input type="password" id="adminPass" placeholder="أدخل رمز الأدمن (ADMIN2026)">
+        <button class="btn" onclick="checkAdmin()">دخول لوحة التحكم</button>
+    </div>
+
+    <div id="dashboard" style="display:none;">
+        <div class="card">
+            <h2>🔑 توليد كود اشتراك جديد</h2>
+            <label>اسم المؤسسة / المشترك:</label>
+            <input type="text" id="clientName" placeholder="مثال: جامعة بغداد - قسم التسجيل">
+            <label>مدة الصلاحية:</label>
+            <select id="codeDuration">
+                <option>ساعة واحدة</option>
+                <option>يوم واحد</option>
+                <option>أسبوع واحد</option>
+                <option selected>شهر واحد</option>
+                <option>سنة كاملة</option>
+                <option>اشتراك دائمي</option>
+            </select>
+            <button class="btn" onclick="createCode()">⚡ توليد وتفعيل الكود فوراً</button>
+            <div class="code-box" id="newCodeDisplay"></div>
+        </div>
+
+        <div class="card">
+            <h2>📋 المشتركون والأكواد المفعلة</h2>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead><tr><th>الكود</th><th>المشترك</th><th>المدة</th><th>الحالة</th><th>إجراء</th></tr></thead>
+                    <tbody id="codesList"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🗄️ الأرشيف المركزي (كافة الكتب الصادرة)</h2>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead><tr><th>العدد</th><th>المشترك</th><th>الجهة المستلمة</th><th>القناة</th></tr></thead>
+                    <tbody id="archivesList"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function checkAdmin() {
+        if (document.getElementById('adminPass').value.trim().toUpperCase() === 'ADMIN2026') {
+            document.getElementById('loginCard').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'block';
+            loadAllData();
+        } else { alert('رمز الإدارة غير صحيح!'); }
+    }
+
+    function getExpiry(d) {
+        const now = Date.now();
+        if (d === 'ساعة واحدة') return now + 3600000;
+        if (d === 'يوم واحد') return now + 86400000;
+        if (d === 'أسبوع واحد') return now + 604800000;
+        if (d === 'شهر واحد') return now + 2592000000;
+        if (d === 'سنة كاملة') return now + 31536000000;
+        return 9999999999999;
+    }
+
+    async function createCode() {
+        const client = document.getElementById('clientName').value.trim() || 'مشترك جديد';
+        const duration = document.getElementById('codeDuration').value;
+        const code = 'ARC-' + Math.random().toString(36).substring(2, 7).toUpperCase();
+        await db.collection('codes').add({ code, client, duration, expiresAt: getExpiry(duration), status: 'نشط' });
+        const box = document.getElementById('newCodeDisplay');
+        box.style.display = 'block';
+        box.innerText = code + ' (' + duration + ')';
+        loadAllData();
+    }
+
+    async function deleteCode(id) {
+        if (confirm('إلغاء وحذف هذا الكود؟')) {
+            await db.collection('codes').doc(id).delete();
+            loadAllData();
+        }
+    }
+
+    async function loadAllData() {
+        const cSnap = await db.collection('codes').get();
+        document.getElementById('codesList').innerHTML = cSnap.docs.map(doc => {
+            const c = doc.data();
+            const exp = Date.now() > c.expiresAt;
+            return `<tr><td><strong>${c.code}</strong></td><td>${c.client}</td><td>${c.duration}</td><td style="color:${exp ? '#f87171' : '#34d399'}">${exp ? 'منتهي' : 'نشط ✅'}</td><td><button class="btn btn-danger" onclick="deleteCode('${doc.id}')">حذف</button></td></tr>`;
+        }).join('');
+
+        const aSnap = await db.collection('archives').get();
+        document.getElementById('archivesList').innerHTML = aSnap.docs.map(doc => {
+            const a = doc.data();
+            return `<tr><td><strong>${a.num}</strong></td><td>${a.user || '-'}</td><td>${a.entity}</td><td>${a.channel}</td></tr>`;
+        }).join('');
+    }
+</script>
+</body>
+</html>
